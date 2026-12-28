@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar" class="dark">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Computer Networks — Knowledge Hub | المرجع التفاعلي لشبكات الحاسب</title>
+  <meta name="description" content="مرجع معرفي وتوثيقي تفاعلي مترابط لمادة شبكات الحاسب (CCE4126) — خريطة تعلم، مكتبة مفاهيم، موسوعة بروتوكولات، Knowledge Graph، رسومات تفاعلية، قاموس، ومركز مراجعة."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"/>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="./styles/tokens.css"/>
+  <link rel="stylesheet" href="./styles/layout.css"/>
+  <link rel="stylesheet" href="./styles/components.css"/>
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Collapsible Documentation Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="التنقل الرئيسي"></aside>
+
+    <!-- Main Column -->
+    <div class="main-column">
+      <!-- Sticky Topbar with Breadcrumbs & Global Search -->
+      <header id="topbar" class="topbar"></header>
+
+      <!-- Active Page Content -->
+      <main id="page-root" class="page-root" tabindex="-1"></main>
+
+      <!-- Subtle Footer -->
+      <footer class="app-footer">
+        <div class="footer-inner">
+          <span>Computer Networks — Knowledge Hub <span class="en" dir="ltr">CCE4126</span> · مرجع معرفي مترابط للـ 4 شباتر الرسمية (283 سلايد)</span>
+          <a href="../index.html" class="footer-link">← الانتقال إلى بنك الأسئلة والامتحانات</a>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Global Search Modal (Ctrl+K / /) -->
+  <div id="search-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="البحث الشامل">
+    <div class="search-dialog">
+      <div class="search-input-row">
+        <i data-lucide="search" class="icon-sm text-muted"></i>
+        <input id="global-search-input" type="text" autocomplete="off" placeholder="ابحث بالعربي أو الإنجليزي... (Dijkstra, OSPF, NAT, قفزة, توجيه, 3-Way)"/>
+        <kbd class="kbd">Esc</kbd>
+      </div>
+      <div id="global-search-results" class="search-results custom-scroll"></div>
+      <div class="search-footer">
+        <span>نتائج فورية من المفاهيم والبروتوكولات والقاموس والرسومات والروابط</span>
+        <span class="ltr-inline"><kbd class="kbd">Ctrl</kbd> + <kbd class="kbd">K</kbd></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / Import Data Modal -->
+  <div id="data-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="إدارة التقدم والبيانات">
+    <div class="data-dialog">
+      <div class="modal-head">
+        <h3>إدارة التقدم والنسخ الاحتياطي</h3>
+        <button id="close-data-modal" class="icon-btn" aria-label="إغلاق"><i data-lucide="x" class="icon-sm"></i></button>
+      </div>
+      <div id="data-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
