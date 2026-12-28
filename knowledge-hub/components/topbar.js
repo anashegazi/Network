@@ -18,6 +18,9 @@ function buildBreadcrumbs(route) {
     case 'roadmap':
       crumbs.push({ label: 'خريطة التعلّم (Learning Roadmap)', current: true });
       break;
+    case 'coverage':
+      crumbs.push({ label: 'متتبع التغطية ومصفوفة السلايدات (Coverage Audit)', current: true });
+      break;
     case 'concepts':
       crumbs.push({ label: 'مكتبة المفاهيم (Concept Library)', current: true });
       break;

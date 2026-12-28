@@ -82,6 +82,13 @@ export function renderDashboard(root) {
       badge: '7 أدوات مراجعة وتثبيت',
       title: 'G. مركز المراجعة (Revision Center)',
       desc: 'ملخصات سريعة، استرجاع نشط، Flashcards، مقارنات، "اشرح بكلماتك"، المفاهيم الضعيفة، والتكرار المتباعد.'
+    },
+    {
+      href: '#/coverage',
+      icon: 'clipboard-check',
+      badge: '283/283 Slides · 100%',
+      title: 'H. متتبع التغطية ومصفوفة السلايدات (Coverage Audit)',
+      desc: 'جرد الـ 9 فئات (A–I) لكل شابتر + مصفوفة ربط كل سلايد أصلية بصفحتها الشارحة وحالة Content Verified المستقلة.'
     }
   ];
 

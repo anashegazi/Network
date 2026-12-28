@@ -9,6 +9,7 @@ function defaultState() {
   return {
     version: 1,
     understood: {},   // { [conceptId]: timestamp }
+    studying: {},     // { [conceptId]: timestamp }
     bookmarks: {},    // { ["concept:dijkstra" | "protocol:ospf"]: timestamp }
     weak: {},         // { [conceptId]: timestamp }
     sr: {},           // { [conceptId]: { intervalDays, ease, reps, nextDue } }
@@ -53,12 +54,37 @@ export function isUnderstood(conceptId) {
   return Boolean(state.understood[conceptId]);
 }
 
+export function isStudying(conceptId) {
+  return Boolean(state.studying && state.studying[conceptId]);
+}
+
+export function getConceptStatus(conceptId) {
+  if (state.understood[conceptId]) return 'understood';
+  if (state.weak[conceptId]) return 'needs_review';
+  if (state.studying && state.studying[conceptId]) return 'studying';
+  return 'not_started';
+}
+
+export function setConceptStatus(conceptId, status) {
+  if (!state.studying) state.studying = {};
+  delete state.understood[conceptId];
+  delete state.studying[conceptId];
+  delete state.weak[conceptId];
+  if (status === 'understood') state.understood[conceptId] = Date.now();
+  else if (status === 'studying') state.studying[conceptId] = Date.now();
+  else if (status === 'needs_review') state.weak[conceptId] = Date.now();
+  persist();
+  return status;
+}
+
 export function toggleUnderstood(conceptId) {
+  if (!state.studying) state.studying = {};
   if (state.understood[conceptId]) {
     delete state.understood[conceptId];
   } else {
     state.understood[conceptId] = Date.now();
     delete state.weak[conceptId];
+    delete state.studying[conceptId];
   }
   persist();
   return Boolean(state.understood[conceptId]);
@@ -69,11 +95,13 @@ export function isWeak(conceptId) {
 }
 
 export function toggleWeak(conceptId) {
+  if (!state.studying) state.studying = {};
   if (state.weak[conceptId]) {
     delete state.weak[conceptId];
   } else {
     state.weak[conceptId] = Date.now();
     delete state.understood[conceptId];
+    delete state.studying[conceptId];
   }
   persist();
   return Boolean(state.weak[conceptId]);
@@ -164,6 +192,7 @@ export function importProgressJson(jsonStr) {
   state = {
     ...defaultState(),
     understood: parsed.understood && typeof parsed.understood === 'object' ? parsed.understood : {},
+    studying: parsed.studying && typeof parsed.studying === 'object' ? parsed.studying : {},
     bookmarks: parsed.bookmarks && typeof parsed.bookmarks === 'object' ? parsed.bookmarks : {},
     weak: parsed.weak && typeof parsed.weak === 'object' ? parsed.weak : {},
     sr: parsed.sr && typeof parsed.sr === 'object' ? parsed.sr : {},

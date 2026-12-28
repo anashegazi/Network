@@ -8,9 +8,12 @@ import { CONCEPTS, getConcept } from '../data/concepts.js';
 import { KG_NODES } from '../data/graph.js';
 import { mountDiagram, getDiagram } from '../diagrams/registry.js';
 import {
-  isUnderstood, toggleUnderstood,
-  isWeak, toggleWeak,
-  isBookmarked, toggleBookmark,
+  isUnderstood,
+  isWeak,
+  getConceptStatus,
+  setConceptStatus,
+  isBookmarked,
+  toggleBookmark,
   recordVisit
 } from '../utils/storage.js';
 import { escapeHtml, formatRich, scopeBadge, renderMath, initIcons, showToast } from '../utils/bidi.js';
@@ -47,8 +50,9 @@ export function renderConceptList(root, query = {}) {
         </div>
         <div id="concept-st-chips" class="chip-row">
           <button class="chip ${statusFilter === 'all' ? 'active' : ''}" data-st="all">الكل (${CONCEPTS.length})</button>
+          <button class="chip ${statusFilter === 'studying' ? 'active' : ''}" data-st="studying">📖 قيد الدراسة</button>
           <button class="chip ${statusFilter === 'understood' ? 'active' : ''}" data-st="understood">✓ المفهومة</button>
-          <button class="chip ${statusFilter === 'weak' ? 'active' : ''}" data-st="weak">⚠️ الضعيفة</button>
+          <button class="chip ${statusFilter === 'weak' ? 'active' : ''}" data-st="weak">⚠️ تحتاج مراجعة</button>
           <button class="chip ${statusFilter === 'bookmarked' ? 'active' : ''}" data-st="bookmarked">🔖 المحفوظة</button>
         </div>
       </div>
@@ -63,6 +67,7 @@ export function renderConceptList(root, query = {}) {
     const filtered = CONCEPTS.filter(c => {
       if (chapterFilter !== 'all' && c.chapter !== chapterFilter) return false;
       if (statusFilter === 'bookmarked' && !isBookmarked(`concept:${c.id}`)) return false;
+      if (statusFilter === 'studying' && getConceptStatus(c.id) !== 'studying') return false;
       if (statusFilter === 'understood' && !isUnderstood(c.id)) return false;
       if (statusFilter === 'weak' && !isWeak(c.id)) return false;
       if (q) {
@@ -82,17 +87,21 @@ export function renderConceptList(root, query = {}) {
     gridWrap.innerHTML = filtered.length ? `
       <div class="grid-2">
         ${filtered.map(c => {
-          const done = isUnderstood(c.id);
-          const weak = isWeak(c.id);
+          const st = getConceptStatus(c.id);
+          const done = st === 'understood';
+          const studying = st === 'studying';
+          const weak = st === 'needs_review';
           const saved = isBookmarked(`concept:${c.id}`);
           return `
             <a href="#/concept/${c.id}" class="card-interactive" style="${done ? 'border-color:var(--emerald-border);' : ''}">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap;">
                   <span class="badge badge-sky">${c.chapter}</span>
-                  ${done ? '<span class="badge badge-emerald">✓ مفهوم</span>' : ''}
-                  ${weak ? '<span class="badge badge-rose">⚠️ مراجعة</span>' : ''}
-                  ${saved ? '<span class="badge badge-amber">🔖 محفوظ</span>' : ''}
+                  ${c.verified ? '<span class="badge badge-emerald" title="تمت مراجعته ومطابقته بالسلايدات الرسمية">Verified ✓</span>' : ''}
+                  ${done ? '<span class="badge badge-emerald">Understood</span>' : ''}
+                  ${studying ? '<span class="badge badge-sky">Studying</span>' : ''}
+                  ${weak ? '<span class="badge badge-rose">Needs Review</span>' : ''}
+                  ${saved ? '<span class="badge badge-amber">🔖</span>' : ''}
                 </div>
                 <span style="font-size:0.72rem;color:#64748b;font-family:var(--font-en);" dir="ltr">${escapeHtml(c.slideRef)}</span>
               </div>
@@ -145,8 +154,7 @@ export function renderConceptDetail(root, conceptId) {
   const diag = c.diagramId ? getDiagram(c.diagramId) : null;
 
   function draw() {
-    const done = isUnderstood(c.id);
-    const weak = isWeak(c.id);
+    const curStatus = getConceptStatus(c.id);
     const saved = isBookmarked(`concept:${c.id}`);
 
     const relatedHtml = (c.relatedConcepts || []).map(rid => {
@@ -159,12 +167,49 @@ export function renderConceptDetail(root, conceptId) {
         </a>`;
     }).join('');
 
+    const subConceptsHtml = (c.subConcepts && c.subConcepts.length) ? `
+      <div style="margin-top:0.9rem;display:flex;flex-direction:column;gap:0.6rem;">
+        <div style="font-size:0.86rem;font-weight:700;color:#bae6fd;">المفاهيم الفرعية والتفاصيل المستقلة داخل هذا الموضوع (${c.subConcepts.length}):</div>
+        ${c.subConcepts.map(sc => `
+          <div class="card-subtle" style="background:rgba(15,23,42,0.75);padding:0.8rem 1rem;">
+            <div style="font-weight:700;color:#fff;font-size:0.9rem;margin-bottom:0.25rem;">• ${escapeHtml(sc.title)}</div>
+            <div class="concept-prose" style="font-size:0.88rem;">${formatRich(sc.text)}</div>
+          </div>
+        `).join('')}
+      </div>` : '';
+
+    const equationsHtml = (c.equations && c.equations.length) ? `
+      <section class="concept-section">
+        <div class="concept-section-head">
+          <h2 class="concept-section-title">القوانين والمعادلات ومعنى الرموز</h2>
+          <span class="concept-section-en">Equations & Calculations</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.65rem;">
+          ${c.equations.map(eq => `
+            <div class="card-subtle" style="background:var(--bg-code);">
+              <div class="ltr-box" style="font-size:1.02rem;color:#7dd3fc;margin-bottom:0.35rem;">$$${eq.formula}$$</div>
+              <div class="concept-prose" style="font-size:0.86rem;">${formatRich(eq.meaning)}</div>
+            </div>
+          `).join('')}
+        </div>
+      </section>` : '';
+
+    const differencesHtml = c.differences ? `
+      <section class="concept-section">
+        <div class="concept-section-head">
+          <h2 class="concept-section-title">الفرق بينه وبين المفاهيم المشابهة</h2>
+          <span class="concept-section-en">Key Differences</span>
+        </div>
+        <div class="concept-prose">${formatRich(c.differences)}</div>
+      </section>` : '';
+
     root.innerHTML = `
       <div class="page-header">
         <div style="flex:1;min-width:260px;">
           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;margin-bottom:0.5rem;">
             <span class="badge badge-sky">${c.chapter}</span>
             ${scopeBadge(c.scope)}
+            ${c.verified ? '<span class="badge badge-emerald" title="تمت مراجعته ومقارنته بالسلايدات الرسمية للتأكد من اكتمال تفاصيله">Content Verified ✓</span>' : '<span class="badge badge-amber">قيد المراجعة</span>'}
             <span class="badge" style="font-family:var(--font-en);" dir="ltr">${escapeHtml(c.slideRef)}</span>
           </div>
           <h1 class="page-title">${escapeHtml(c.title)}</h1>
@@ -172,23 +217,27 @@ export function renderConceptDetail(root, conceptId) {
           <p class="page-desc">${escapeHtml(c.shortSummary)}</p>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
-          <button id="btn-understood" class="btn btn-sm ${done ? 'btn-emerald' : ''}">
-            <i data-lucide="check-circle-2" style="width:15px;height:15px;"></i>
-            <span>${done ? 'تم الفهم ✓' : 'علّم كمفهوم'}</span>
-          </button>
-          <button id="btn-weak" class="btn btn-sm ${weak ? 'btn-rose' : ''}">
-            <i data-lucide="alert-triangle" style="width:15px;height:15px;"></i>
-            <span>${weak ? 'في قائمة المراجعة' : 'يحتاج مراجعة'}</span>
-          </button>
-          <button id="btn-bookmark" class="btn btn-sm ${saved ? 'btn-amber' : ''}">
-            <i data-lucide="bookmark" style="width:15px;height:15px;"></i>
-            <span>${saved ? 'محفوظ ★' : 'حفظ'}</span>
-          </button>
-          <a href="#/connections?focus=${graphNodeId}" class="btn btn-sm btn-primary">
-            <i data-lucide="git-fork" style="width:15px;height:15px;"></i>
-            <span>اعرضه في Knowledge Graph</span>
-          </a>
+        <div style="display:flex;flex-direction:column;gap:0.5rem;align-items:flex-end;">
+          <div id="status-pill-group" class="chip-row" title="حالة مذاكرتك لهذا المفهوم (مستقلة عن Content Verified)">
+            <button class="chip ${curStatus === 'not_started' ? 'active' : ''}" data-set-status="not_started">Not Started</button>
+            <button class="chip ${curStatus === 'studying' ? 'active' : ''}" data-set-status="studying">Studying</button>
+            <button class="chip ${curStatus === 'understood' ? 'active' : ''}" data-set-status="understood">✓ Understood</button>
+            <button class="chip ${curStatus === 'needs_review' ? 'active' : ''}" data-set-status="needs_review">⚠️ Needs Review</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:0.45rem;align-items:center;">
+            <button id="btn-bookmark" class="btn btn-sm ${saved ? 'btn-amber' : ''}">
+              <i data-lucide="bookmark" style="width:15px;height:15px;"></i>
+              <span>${saved ? 'محفوظ ★' : 'حفظ'}</span>
+            </button>
+            <a href="#/coverage?ch=${c.chapter}" class="btn btn-sm">
+              <i data-lucide="clipboard-check" style="width:15px;height:15px;"></i>
+              <span>مصفوفة السلايدات</span>
+            </a>
+            <a href="#/connections?focus=${graphNodeId}" class="btn btn-sm btn-primary">
+              <i data-lucide="git-fork" style="width:15px;height:15px;"></i>
+              <span>Knowledge Graph</span>
+            </a>
+          </div>
         </div>
       </div>
 
@@ -196,7 +245,7 @@ export function renderConceptDetail(root, conceptId) {
         <!-- 1. Definition -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">1. التعريف الدقيق</h2>
+            <h2 class="concept-section-title">1. التعريف العلمي الدقيق</h2>
             <span class="concept-section-en">Definition</span>
           </div>
           <div class="concept-prose">${formatRich(c.definition)}</div>
@@ -205,19 +254,22 @@ export function renderConceptDetail(root, conceptId) {
         <!-- 2. Simple Explanation -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">2. الشرح البسيط من الصفر</h2>
+            <h2 class="concept-section-title">2. الشرح المبسط باللهجة المصرية</h2>
             <span class="concept-section-en">Simple Explanation</span>
           </div>
           <div class="concept-prose">${formatRich(c.simpleExplanation)}</div>
         </section>
 
-        <!-- 3. Why Do We Need It? -->
+        <!-- 3. Why Do We Need It & Problem Solved -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">3. لماذا نحتاج هذا المفهوم؟ (المشكلة التي يحلها)</h2>
-            <span class="concept-section-en">Why Do We Need It?</span>
+            <h2 class="concept-section-title">3. لماذا نحتاج هذا المفهوم؟ وما المشكلة التي يحلها؟</h2>
+            <span class="concept-section-en">Why Needed & Problem Solved</span>
           </div>
-          <div class="concept-prose">${formatRich(c.whyNeeded)}</div>
+          <div class="concept-prose">
+            <p>${formatRich(c.whyNeeded)}</p>
+            ${c.problemSolved ? `<div class="card-subtle" style="margin-top:0.65rem;border-color:var(--accent-border);"><strong>🎯 المشكلة التي يحلها مباشرةً:</strong> ${formatRich(c.problemSolved)}</div>` : ''}
+          </div>
         </section>
 
         <!-- 4. Real-Life Analogy -->
@@ -229,23 +281,26 @@ export function renderConceptDetail(root, conceptId) {
           <div class="callout-analogy">${formatRich(c.analogy)}</div>
         </section>
 
-        <!-- 5. How It Works -->
+        <!-- 5. How It Works + Detailed Sub-Concepts -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">5. كيف يعمل خطوة بخطوة؟</h2>
-            <span class="concept-section-en">How It Works</span>
+            <h2 class="concept-section-title">5. كيف يعمل بالتفصيل وخطواته + المفاهيم الفرعية</h2>
+            <span class="concept-section-en">How It Works & Sub-Concepts</span>
           </div>
           <div class="concept-prose">
             <ol>
               ${(c.howItWorks || []).map(step => `<li>${formatRich(step)}</li>`).join('')}
             </ol>
           </div>
+          ${subConceptsHtml}
         </section>
+
+        ${equationsHtml}
 
         <!-- 6. Technical Example -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">6. مثال تقني حقيقي من الشبكات</h2>
+            <h2 class="concept-section-title">6. مثال عملي تقني من الشبكات</h2>
             <span class="concept-section-en">Technical Example</span>
           </div>
           <div class="concept-prose card-subtle" style="background:var(--bg-code);">${formatRich(c.technicalExample)}</div>
@@ -266,13 +321,15 @@ export function renderConceptDetail(root, conceptId) {
         <!-- 8. Related Concepts -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">8. المفاهيم المرتبطة به</h2>
+            <h2 class="concept-section-title">8. علاقته بالمفاهيم السابقة واللاحقة</h2>
             <span class="concept-section-en">Related Concepts</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
             ${relatedHtml || '<span class="text-muted">لا توجد روابط إضافية.</span>'}
           </div>
         </section>
+
+        ${differencesHtml}
 
         <!-- 9. Common Confusions -->
         <section class="concept-section">
@@ -290,8 +347,8 @@ export function renderConceptDetail(root, conceptId) {
         <!-- 10. What to Remember -->
         <section class="concept-section">
           <div class="concept-section-head">
-            <h2 class="concept-section-title">10. أهم النقاط التي يجب أن تتذكرها في الامتحان</h2>
-            <span class="concept-section-en">What to Remember</span>
+            <h2 class="concept-section-title">10. أهم التفاصيل التي يجب حفظها للامتحان</h2>
+            <span class="concept-section-en">What to Remember · ${escapeHtml(c.slideRef)}</span>
           </div>
           <div class="callout-remember concept-prose">
             <ul style="margin:0;">
@@ -320,37 +377,35 @@ export function renderConceptDetail(root, conceptId) {
       diagMount.innerHTML = `<p style="color:#94a3b8;font-size:0.86rem;">تصفّح كل الرسومات التفاعلية من <a href="#/visuals" style="color:#38bdf8;">قسم التعلّم البصري</a>.</p>`;
     }
 
+    const STATUS_TOAST = {
+      not_started: 'تمت إعادة الحالة إلى: Not Started',
+      studying: '📖 تم تسجيل الحالة: Studying (قيد الدراسة)',
+      understood: '✓ ممتاز! تم تسجيل المفهوم: Understood',
+      needs_review: '⚠️ تمت إضافته إلى: Needs Review'
+    };
+
     function syncActionButtons() {
-      const btnU = root.querySelector('#btn-understood');
-      const btnW = root.querySelector('#btn-weak');
+      const nowStatus = getConceptStatus(c.id);
+      root.querySelectorAll('#status-pill-group [data-set-status]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-set-status') === nowStatus);
+      });
       const btnB = root.querySelector('#btn-bookmark');
-      const nowDone = isUnderstood(c.id);
-      const nowWeak = isWeak(c.id);
       const nowSaved = isBookmarked(`concept:${c.id}`);
-      if (btnU) {
-        btnU.className = `btn btn-sm ${nowDone ? 'btn-emerald' : ''}`;
-        btnU.querySelector('span').textContent = nowDone ? 'تم الفهم ✓' : 'علّم كمفهوم';
-      }
-      if (btnW) {
-        btnW.className = `btn btn-sm ${nowWeak ? 'btn-rose' : ''}`;
-        btnW.querySelector('span').textContent = nowWeak ? 'في قائمة المراجعة' : 'يحتاج مراجعة';
-      }
       if (btnB) {
         btnB.className = `btn btn-sm ${nowSaved ? 'btn-amber' : ''}`;
         btnB.querySelector('span').textContent = nowSaved ? 'محفوظ ★' : 'حفظ';
       }
     }
 
-    root.querySelector('#btn-understood')?.addEventListener('click', () => {
-      const v = toggleUnderstood(c.id);
-      showToast(v ? '✓ تم تسجيل المفهوم كمفهوم' : 'تم إلغاء علامة الفهم');
-      syncActionButtons();
+    root.querySelectorAll('#status-pill-group [data-set-status]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextSt = btn.getAttribute('data-set-status');
+        setConceptStatus(c.id, nextSt);
+        showToast(STATUS_TOAST[nextSt] || 'تم التحديث');
+        syncActionButtons();
+      });
     });
-    root.querySelector('#btn-weak')?.addEventListener('click', () => {
-      const v = toggleWeak(c.id);
-      showToast(v ? '⚠️ تمت إضافته لقائمة المراجعة' : 'تمت إزالته من قائمة المراجعة');
-      syncActionButtons();
-    });
+
     root.querySelector('#btn-bookmark')?.addEventListener('click', () => {
       const v = toggleBookmark(`concept:${c.id}`);
       showToast(v ? '🔖 تم حفظ المفهوم في المفضلة' : 'تمت إزالته من المفضلة');

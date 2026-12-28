@@ -52,6 +52,10 @@ export function renderSidebar(route) {
             <span class="nav-item-main"><i data-lucide="map" style="width:16px;height:16px;"></i><span>خريطة التعلّم (Roadmap)</span></span>
             <span class="nav-badge">4 Ch</span>
           </a>
+          <a href="#/coverage" class="nav-item ${isActive(['coverage'])}">
+            <span class="nav-item-main"><i data-lucide="clipboard-check" style="width:16px;height:16px;"></i><span>تغطية المنهج (Coverage)</span></span>
+            <span class="nav-badge" style="background:rgba(52,211,153,0.18);color:#6ee7b7;">100%</span>
+          </a>
         </nav>
       </div>
 

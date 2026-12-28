@@ -15,6 +15,7 @@ import { renderConnectionsPage } from '../pages/conceptConnections.js';
 import { renderVisualList, renderVisualDetail } from '../pages/visualLearning.js';
 import { renderGlossaryPage } from '../pages/glossaryPage.js';
 import { renderRevisionCenter } from '../pages/revisionCenter.js';
+import { renderCoverageAuditPage } from '../pages/coverageAudit.js';
 import {
   subscribe,
   exportProgressJson,
@@ -151,6 +152,9 @@ function renderCurrentRoute() {
       break;
     case 'roadmap':
       renderRoadmap(pageRoot);
+      break;
+    case 'coverage':
+      renderCoverageAuditPage(pageRoot, currentRoute.query);
       break;
     case 'concepts':
       renderConceptList(pageRoot, currentRoute.query);

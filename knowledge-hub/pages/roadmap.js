@@ -5,8 +5,9 @@
  */
 
 import { CURRICULUM } from '../data/curriculum.js';
-import { getConcept } from '../data/concepts.js';
-import { isUnderstood, isWeak, toggleUnderstood } from '../utils/storage.js';
+import { getConcept, getConceptsByChapter } from '../data/concepts.js';
+import { getChapterCoverageStats } from '../data/coverage.js';
+import { isUnderstood, getConceptStatus, toggleUnderstood } from '../utils/storage.js';
 import { escapeHtml, showToast } from '../utils/bidi.js';
 
 export function renderRoadmap(root) {
@@ -38,6 +39,7 @@ export function renderRoadmap(root) {
           const chIds = ch.topics.flatMap(t => t.conceptIds);
           const chDone = chIds.filter(id => isUnderstood(id)).length;
           const chPct = chIds.length ? Math.round((chDone / chIds.length) * 100) : 0;
+          const cov = getChapterCoverageStats(ch.code, getConceptsByChapter(ch.code), getConceptStatus);
 
           return `
             <section class="card" style="display:flex;flex-direction:column;gap:1rem;">
@@ -46,14 +48,18 @@ export function renderRoadmap(root) {
                   <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.3rem;">
                     <span class="badge badge-sky">المرحلة ${chIdx + 1} · ${ch.code}</span>
                     <span class="badge">${ch.slidesCount} سلايد رسمي</span>
-                    <span class="badge badge-emerald">${chDone}/${chIds.length} مفهوم</span>
+                    <span class="badge badge-emerald">Content Verified: ${cov ? cov.verifiedCoveragePct : 100}%</span>
+                    <span class="badge">${chDone}/${chIds.length} Understood</span>
                   </div>
                   <h2 style="font-size:1.18rem;">${escapeHtml(ch.title)}</h2>
                   <div class="ltr-box" style="font-size:0.8rem;color:#94a3b8;margin-top:0.15rem;">${escapeHtml(ch.enTitle)} · ${escapeHtml(ch.slidesFile)}</div>
                 </div>
-                <div style="min-width:150px;">
-                  <div style="font-size:0.75rem;color:#94a3b8;text-align:left;font-family:var(--font-mono);margin-bottom:0.25rem;">${chPct}% مكتمل</div>
-                  <div class="progress-track"><div class="progress-fill" style="width:${chPct}%;"></div></div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:0.45rem;min-width:170px;">
+                  <div style="width:100%;">
+                    <div style="font-size:0.75rem;color:#94a3b8;text-align:left;font-family:var(--font-mono);margin-bottom:0.25rem;">${chPct}% متقن</div>
+                    <div class="progress-track"><div class="progress-fill" style="width:${chPct}%;"></div></div>
+                  </div>
+                  <a href="#/coverage?ch=${ch.code}" class="link-pill" style="font-size:0.74rem;padding:0.2rem 0.6rem;">📊 Coverage Tracker & مصفوفة السلايدات ←</a>
                 </div>
               </div>
 
@@ -73,20 +79,24 @@ export function renderRoadmap(root) {
                   const conceptsHtml = topic.conceptIds.map(cid => {
                     const c = getConcept(cid);
                     if (!c) return '';
-                    const done = isUnderstood(cid);
-                    const weak = isWeak(cid);
+                    const st = getConceptStatus(cid);
+                    const done = st === 'understood';
+                    const studying = st === 'studying';
+                    const weak = st === 'needs_review';
                     return `
                       <div class="card-subtle" style="display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding:0.72rem 0.9rem;${done ? 'border-color:var(--emerald-border);' : ''}">
                         <a href="#/concept/${c.id}" style="min-width:0;flex:1;">
                           <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
                             <strong style="font-size:0.88rem;color:#f8fafc;">${escapeHtml(c.title)}</strong>
                             <span style="font-size:0.78rem;color:#94a3b8;">— ${escapeHtml(c.arTitle)}</span>
-                            ${weak ? '<span class="badge badge-rose">يحتاج مراجعة</span>' : ''}
+                            ${c.verified ? '<span class="badge badge-emerald" style="font-size:0.68rem;">Verified ✓</span>' : ''}
+                            ${studying ? '<span class="badge badge-sky" style="font-size:0.68rem;">Studying</span>' : ''}
+                            ${weak ? '<span class="badge badge-rose" style="font-size:0.68rem;">Needs Review</span>' : ''}
                           </div>
                           <div style="font-size:0.79rem;color:#94a3b8;margin-top:0.2rem;">${escapeHtml(c.shortSummary)}</div>
                         </a>
                         <button class="btn btn-sm ${done ? 'btn-emerald' : ''}" data-toggle-done="${c.id}" title="تبديل حالة الفهم">
-                          ${done ? '✓ مفهوم' : 'علّم كمفهوم'}
+                          ${done ? '✓ Understood' : 'علّم كمفهوم'}
                         </button>
                       </div>`;
                   }).join('');
