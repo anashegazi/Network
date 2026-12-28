@@ -6,7 +6,7 @@
 import { CONCEPTS, getConceptsByChapter, getConcept } from '../data/concepts.js';
 import { CHAPTER_COVERAGE, INVENTORY_CATEGORIES, getChapterCoverageStats } from '../data/coverage.js';
 import { getConceptStatus } from '../utils/storage.js';
-import { escapeHtml, initIcons } from '../utils/bidi.js';
+import { escapeHtml, formatRich, initIcons } from '../utils/bidi.js';
 
 const CHAPTER_CODES = ['Ch.1', 'Ch.2', 'Ch.3', 'Ch.4'];
 
@@ -104,7 +104,7 @@ export function renderCoverageAuditPage(root, query = {}) {
           <span class="badge badge-emerald" style="margin-bottom:0.4rem;">Curriculum Audit · Chapter Coverage Tracker</span>
           <h1 class="page-title">متتبع تغطية المنهج ومصفوفة السلايدات الكاملة (<span class="en" dir="ltr">${totalSlidesAll} Slides</span>)</h1>
           <p class="page-desc">
-            إثبات رقمي شفاف أن إنهاء مفاهيم أي شابتر داخل المنصة = تغطية **100%** من محتوى السلايدات الرسمية لهذا الشابتر. حالة <strong>Content Verified</strong> مستقلة تماماً عن حالة مذاكرتك (Not Started / Studying / Understood / Needs Review).
+            إثبات رقمي شفاف أن إنهاء مفاهيم أي شابتر داخل المنصة = تغطية <strong>100%</strong> من محتوى السلايدات الرسمية لهذا الشابتر. حالة <strong>Content Verified</strong> مستقلة تماماً عن حالة مذاكرتك (Not Started / Studying / Understood / Needs Review).
           </p>
         </div>
       </div>
@@ -236,7 +236,7 @@ export function renderCoverageAuditPage(root, query = {}) {
       <section class="callout-remember">
         <strong style="font-size:0.95rem;">✓ اختبار اكتمال الشابتر (${current.code} Completeness Verification):</strong>
         <ul style="margin:0.45rem 0 0;padding-right:1.25rem;font-size:0.85rem;line-height:1.8;">
-          ${auditChecklist.map(pt => `<li>✓ ${escapeHtml(pt)}</li>`).join('')}
+          ${auditChecklist.map(pt => `<li>✓ ${formatRich(pt)}</li>`).join('')}
         </ul>
       </section>
     `;
